@@ -1,13 +1,3 @@
-# ╔════════════════════════════════════════════════════════════╗
-#   discord-ig-note
-#   (c) 2026 Nattapat2871 . Licensed under MIT
-#   Author     Nattapat2871 . https://nattapat2871.me
-#   Created    2026-12-21 23:11:54 +07:00 (Asia/Bangkok)
-#   License    MIT - see LICENSE
-#   SPDX       MIT
-#   Signature  NTP2871-DIN-4A4340 . verify: SIGNATURE.md
-# ╚════════════════════════════════════════════════════════════╝
-
 """Mirror Discord activity (via ame-api) into the Instagram note.
 
 Usage:
@@ -469,5 +459,3 @@ if __name__ == "__main__":
     else:
         main()
 
-# ── END . discord-ig-note . (c) Nattapat2871 . NTP2871-DIN-4A4340 ──
-# Modified 2026-12-21 23:11:54 +07:00 . sha256 678d0385df0c0641759ba3505117a9ecd29149de15b2042f8d54fde83ea217ae
