@@ -1,0 +1,15 @@
+{
+  "project": "discord-ig-note",
+  "code": "DIN",
+  "fingerprint": "NTP2871-DIN-4A4340",
+  "tier": "OPEN",
+  "description": "",
+  "owner": "Nattapat2871",
+  "website": "https://nattapat2871.me",
+  "created": "2026-12-21 23:11:23 +07:00",
+  "allowed_signers": [
+    "nattapat2871 namespaces=\"nam-sign,git\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICFiEJpxHWQaU4rzhlKXCwwyU+JWNNW3Tc72XQFvzBXR nam-sign@pc",
+    "nattapat2871 namespaces=\"nam-sign,git\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOJZoO1lCE0P2YqVoIJCUnLKWaIVodqLUMroWp2XgstQ nam-sign@vps"
+  ],
+  "exclude": []
+}
