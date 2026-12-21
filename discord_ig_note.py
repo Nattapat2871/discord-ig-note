@@ -54,6 +54,8 @@ RECONNECT_SECONDS = int(os.environ.get("RECONNECT_SECONDS", "1"))
 # Instagram starts refusing writes or asking for a challenge.
 MIN_WRITE_SECONDS = int(os.environ.get("MIN_WRITE_SECONDS", "0"))
 NOTE_LIMIT = 60
+# Shown when nothing is running. Set IDLE_NOTE= (empty) to clear the note instead.
+IDLE_NOTE = os.environ.get("IDLE_NOTE", "🌙 Idle")
 
 # Discord activity types. 4 (Custom Status) is ignored: it is not an activity.
 VERBS = {0: "กำลังเล่น", 1: "กำลังสตรีม", 2: "กำลังฟัง", 3: "กำลังดู"}
@@ -150,10 +152,14 @@ def pick_activity(activities: list):
 
 
 def build_note(activities: list):
-    """Render the chosen activity as note text within NOTE_LIMIT chars."""
+    """Render the chosen activity as note text within NOTE_LIMIT chars.
+
+    With nothing running this is IDLE_NOTE, which may be empty: an empty note
+    means "clear it" rather than "leave the last activity up for 24 hours".
+    """
     act = pick_activity(activities)
     if act is None:
-        return None
+        return IDLE_NOTE
     head = f"{VERBS[act['type']]} {act.get('name', '?')}"
     detail = humanize(act.get("details") or act.get("state") or "")
     text = f"{head} · {detail}" if detail else head
@@ -231,6 +237,14 @@ def find_track(client, artist: str, title: str):
     found = best if best_score >= MUSIC_MIN_SCORE else None
     _TRACK_CACHE[key] = found
     return found
+
+
+def own_note_id(client):
+    """Return the id of our own live note, or None when there is none."""
+    for note in client.get_notes():
+        if str(note.user_id) == str(client.user_id):
+            return note.id
+    return None
 
 
 def decorate(text: str, act_type: int | None = None) -> str:
@@ -315,11 +329,12 @@ def main() -> None:
                 continue
             body = build_note(pending)
             due = args.once or time.monotonic() - last_write >= MIN_WRITE_SECONDS
-            if body and body != last and due:
+            if body != last and due:
                 # Compare the undecorated body: a fresh random symbol on every
                 # tick would look like a change and rewrite the note forever.
                 act = pick_activity(pending)
-                text = decorate(body, act.get("type") if act else None)
+                # Idle text carries its own emoji, so only real activity is decorated.
+                text = decorate(body, act.get("type")) if act else body
                 track = None
                 if not args.no_music and not args.dry_run:
                     song = split_track(act)
@@ -327,7 +342,12 @@ def main() -> None:
                         track = find_track(client, *song)
 
                 if args.dry_run:
-                    print(f"[{len(text)} chars] {text}")
+                    print(f"[{len(text)} chars] {text}" if text else "[cleared]")
+                elif not text:
+                    note_id = own_note_id(client)
+                    if note_id:
+                        client.delete_note(note_id)
+                        print("note cleared")
                 else:
                     posted = False
                     if track:
@@ -366,8 +386,9 @@ def _self_check() -> None:
         del os.environ["IG_SESSIONID"]
     load_dotenv(Path(tmp) / "missing.env")  # a missing file is not an error
 
-    assert build_note([]) is None
-    assert build_note([{"type": 4, "name": "Custom Status", "state": "bruh"}]) is None
+    # Nothing running, or nothing but a custom status, falls back to the idle note.
+    assert build_note([]) == IDLE_NOTE
+    assert build_note([{"type": 4, "name": "Custom Status", "state": "bruh"}]) == IDLE_NOTE
     # Listening (type 2) outranks playing (type 0).
     picked = build_note(
         [

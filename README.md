@@ -117,6 +117,7 @@ Everything below is optional and lives in `.env`.
 
 | Key | Default | What it does |
 |---|---|---|
+| `IDLE_NOTE` | `🌙 Idle` | Note text when nothing is running. Set it empty (`IDLE_NOTE=`) to delete the note instead, leaving your profile clean |
 | `MIN_WRITE_SECONDS` | `0` | Seconds to hold between writes. `0` is the most live; raise it if Instagram starts refusing writes |
 | `MUSIC_FROM` | `osu!,Spotify` | Apps whose activity text is `Artist - Title`. Anything Discord reports as *listening* is searched regardless |
 | `MUSIC_MIN_SCORE` | `0.6` | How close a search hit must be before its song is attached |
