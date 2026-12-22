@@ -214,13 +214,13 @@ def norm(text: str) -> str:
 def score_track(track, artist: str, title: str) -> float:
     """How well a search hit matches, 0.0 to 1.0.
 
-    Titles are often romanised or localised differently from the game's, so the
-    artist carries the weight: a same-artist hit is accepted on a weak title,
-    while a different artist has to match the title closely.
+    The title decides. A same-artist hit on a different song is still the wrong
+    song: that is how "BIBBIDIBA" once got "Because I Am..." attached. The
+    artist only breaks ties between hits whose titles already match.
     """
     title_ratio = SequenceMatcher(None, norm(track.title), norm(title)).ratio()
-    if norm(track.display_artist) == norm(artist):
-        return max(title_ratio, 0.9)
+    if title_ratio >= MUSIC_MIN_SCORE and norm(track.display_artist) == norm(artist):
+        return min(1.0, title_ratio + 0.05)
     return title_ratio
 
 
@@ -229,12 +229,18 @@ def find_track(client, artist: str, title: str):
     key = (artist.lower(), title.lower())
     if key in _TRACK_CACHE:
         return _TRACK_CACHE[key]
-    best, best_score = None, 0.0
-    for track in client.search_music(f"{artist} {title}"):
-        score = score_track(track, artist, title)
-        if score > best_score:
-            best, best_score = track, score
-    found = best if best_score >= MUSIC_MIN_SCORE else None
+    found = None
+    # Title alone first: the artist in the query drags in the rest of their
+    # catalogue, and a near-miss there is worse than no song at all.
+    for query in (title, f"{artist} {title}"):
+        best, best_score = None, 0.0
+        for track in client.search_music(query):
+            score = score_track(track, artist, title)
+            if score > best_score:
+                best, best_score = track, score
+        if best_score >= MUSIC_MIN_SCORE:
+            found = best
+            break
     _TRACK_CACHE[key] = found
     return found
 
@@ -449,10 +455,20 @@ def _self_check() -> None:
         def __init__(self, artist, title):
             self.display_artist, self.title = artist, title
 
-    # Same artist is enough even when the title was romanised differently.
-    assert score_track(_T("TUYU", "If there was an Endpoint."), "TUYU", "Shuuten no Saki") >= 0.9
+    # Same artist, different song: rejected. Previously this floored at 0.9 and
+    # attached "Because I Am..." to a note about "BIBBIDIBA".
+    assert (
+        score_track(_T("Hoshimachi Suisei", "Because I Am..."), "Hoshimachi Suisei", "BIBBIDIBA")
+        < MUSIC_MIN_SCORE
+    )
+    assert (
+        score_track(_T("TUYU", "If there was an Endpoint."), "TUYU", "Shuuten no Saki")
+        < MUSIC_MIN_SCORE
+    )
     # An identical title still scores high without the artist.
     assert score_track(_T("Cover Band", "Rally Go Round"), "LiSA", "Rally Go Round") >= 0.9
+    # Same artist only nudges a title that already matches, and never past 1.0.
+    assert score_track(_T("LiSA", "Rally Go Round"), "LiSA", "Rally Go Round") == 1.0
     # A different artist with an unrelated title must stay below the floor.
     assert score_track(_T("Eri Sasaki", "Harunotonari"), "TUYU", "Shuuten no Saki") < MUSIC_MIN_SCORE
 
