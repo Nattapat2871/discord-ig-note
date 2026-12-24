@@ -118,6 +118,7 @@ Everything below is optional and lives in `.env`.
 | Key | Default | What it does |
 |---|---|---|
 | `IDLE_NOTE` | `🌙 Idle` | Note text when nothing is running. Set it empty (`IDLE_NOTE=`) to delete the note instead, leaving your profile clean |
+| `ERROR_SLEEP_SECONDS` | `60` | Wait after a failed login or write, so a revoked session cannot turn into a retry flood |
 | `MIN_WRITE_SECONDS` | `0` | Seconds to hold between writes. `0` is the most live; raise it if Instagram starts refusing writes |
 | `MUSIC_FROM` | `osu!,Spotify` | Apps whose activity text is `Artist - Title`. Anything Discord reports as *listening* is searched regardless |
 | `MUSIC_MIN_SCORE` | `0.6` | How close a search hit must be before its song is attached |
@@ -212,6 +213,12 @@ is password login on an older instagrapi. Use `IG_SESSIONID` instead.
 **`music note refused ... posting text only`.** Instagram rejected the music
 mutation, usually on an outdated instagrapi. The text note still goes up.
 Upgrade with `pip install -U instagrapi`.
+
+**`login failed ... user_has_logged_out`, or every write returns `403`.** The
+sessionid has been revoked — changing your Instagram password or logging that
+browser out does it. Paste a fresh `sessionid` into `.env` and restart. The
+script waits `ERROR_SLEEP_SECONDS` between attempts, so a dead session costs a
+request a minute rather than thousands a day.
 
 **`websocket lost ... reconnecting`.** Normal. The socket is re-established
 automatically within `RECONNECT_SECONDS`.

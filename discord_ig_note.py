@@ -54,6 +54,8 @@ RECONNECT_SECONDS = int(os.environ.get("RECONNECT_SECONDS", "1"))
 # Instagram starts refusing writes or asking for a challenge.
 MIN_WRITE_SECONDS = int(os.environ.get("MIN_WRITE_SECONDS", "0"))
 NOTE_LIMIT = 60
+# Backoff after a failed write, so a dead session cannot turn into a retry flood.
+ERROR_SLEEP_SECONDS = int(os.environ.get("ERROR_SLEEP_SECONDS", "60"))
 # Shown when nothing is running. Set IDLE_NOTE= (empty) to clear the note instead.
 IDLE_NOTE = os.environ.get("IDLE_NOTE", "🌙 Idle")
 
@@ -317,7 +319,15 @@ def main() -> None:
     if not DISCORD_USER_ID and not os.environ.get("AME_API_URL"):
         sys.exit("set DISCORD_USER_ID in .env (see README)")
 
-    client = None if args.dry_run else login()
+    client = None
+    while client is None and not args.dry_run:
+        try:
+            client = login()
+        except Exception as exc:
+            # Crashing here would hand the retry to systemd, which restarts every
+            # 5 seconds; a revoked sessionid would then batter Instagram all day.
+            print(f"login failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+            time.sleep(ERROR_SLEEP_SECONDS)
     last = None
     last_write = 0.0
     pending = None  # change seen while the write throttle was closed
@@ -373,6 +383,10 @@ def main() -> None:
                 pending = None
         except Exception as exc:  # keep the loop alive across transient failures
             print(f"skip: {type(exc).__name__}: {exc}", file=sys.stderr)
+            # A dead sessionid fails on every single push: without this the loop
+            # hammered Instagram 5000+ times in a day, which is how an account
+            # gets flagged. Wait instead, and let the next push retry.
+            time.sleep(ERROR_SLEEP_SECONDS)
 
 
 def _self_check() -> None:
